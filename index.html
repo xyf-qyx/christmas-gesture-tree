@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#030713">
 <title>Christmas — 手势粒子圣诞树</title>
 <style>
@@ -235,8 +235,27 @@ scene.fog = new THREE.FogExp2(0x030713, 0.035);
 const fogTarget = new THREE.Color(0x030713);
 const bgTarget = new THREE.Color(0x030713);
 
-const camera = new THREE.PerspectiveCamera(42, innerWidth/innerHeight, .1, 100);
-camera.position.set(0, 1.0, 13.8);
+// 根据宽高比动态选择视场角与相机距离：手机竖屏拉远、加大 fov，避免树 / 爱心 / 礼物出画
+function getCameraFov(aspect){
+  if(aspect < 0.75) return 58;   // 手机竖屏
+  if(aspect < 1.10) return 48;   // 窄屏 / 平板
+  return 42;                     // 桌面横屏（保持原视觉）
+}
+function getCameraZ(aspect){
+  if(aspect < 0.75) return 16.4;
+  if(aspect < 1.10) return 15.0;
+  return 13.8;
+}
+// 移动端全局安全缩放：竖屏把整体场景再收一档，防止边缘被裁
+function getSceneScale(){
+  const aspect = innerWidth / Math.max(innerHeight,1);
+  if(aspect < 0.75) return 0.84;
+  if(aspect < 1.10) return 0.92;
+  return 1;
+}
+const initAspect = innerWidth / innerHeight;
+const camera = new THREE.PerspectiveCamera(getCameraFov(initAspect), initAspect, .1, 100);
+camera.position.set(0, 1.0, getCameraZ(initAspect));
 camera.lookAt(0, 0, 0);
 const renderer = new THREE.WebGLRenderer({antialias:true, alpha:false, powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
@@ -798,7 +817,7 @@ scene.add(pileLight); scene.add(rimLight);
 function layoutParcels(){
   const aspect = innerWidth / innerHeight;
   const k = Math.min(1, Math.max(.66, aspect / 1.30));
-  parcelGroup.scale.setScalar(k*0.93);
+  parcelGroup.scale.setScalar(k*0.93*getSceneScale());
 }
 parcelGroup.position.y = FLOOR_Y;
 parcelGroup.position.z = -0.55;
@@ -984,10 +1003,13 @@ function buildHeartTargetsForRotation(ry){
 buildHeartTargetsForRotation(0);
 
 let heartMix = 0, heartTarget = 0, heartMixStart = 0, heartUntil = 0, heartTinted = false;
-// 窄屏（手机竖屏）按视口比例收一点，避免爱心出画
+// 窄屏（手机竖屏）按视口比例收一点，避免爱心出画：宽、高两个方向同时约束
 let heartFit = 1;
 function updateHeartFit(){
-  heartFit = Math.min(1, Math.max(0.72, (innerWidth/Math.max(innerHeight,1))/1.30));
+  const aspect = innerWidth / Math.max(innerHeight,1);
+  const fitW = aspect / 0.95;                 // 窄屏按可视宽度收
+  const fitH = Math.min(1, innerHeight/1000); // 矮屏按可视高度收
+  heartFit = Math.min(1, Math.max(0.55, Math.min(fitW, fitH)));
 }
 updateHeartFit();
 addEventListener('resize', updateHeartFit);
@@ -1807,6 +1829,7 @@ treeUniforms.uDim.value = (0.90 - 0.12*hm) * breathe;                      // �
 
   // 照片挂饰：跟随树旋转，各自轻微摆动，捏合选中时弹一下
   photoOrbit.rotation.y=tree.rotation.y;
+  photoOrbit.scale.setScalar(getSceneScale());
   photoOrbit.visible = hm < 0.35;
   for(const p of treePhotos){
     // 背对镜头的照片淡出：既像真实挂饰的背面不可见，也避免被树的加法辉光洗成白纸
@@ -1828,7 +1851,8 @@ treeUniforms.uDim.value = (0.90 - 0.12*hm) * breathe;                      // �
     }
   }
   lights.rotation.y=tree.rotation.y;
-  tree.scale.setScalar(zoom);lights.scale.setScalar(zoom);starGroup.rotation.y=tree.rotation.y;
+  const sceneScale = getSceneScale();
+  tree.scale.setScalar(zoom*sceneScale);lights.scale.setScalar(zoom*sceneScale);starGroup.rotation.y=tree.rotation.y;
   lightsMat.opacity=(.72+.22*Math.sin(t*1.7))*(1-hm);
 
   // 星星：亮度与尺寸的叠加闪烁
@@ -1860,11 +1884,14 @@ treeUniforms.uDim.value = (0.90 - 0.12*hm) * breathe;                      // �
   lidX += lidV;
   giftLid.rotation.x = lidX;
   giftScale += ((giftOpen?1.1:1) - giftScale) * 0.12;
-  giftGroup.scale.setScalar(giftScale);
+  giftGroup.scale.setScalar(giftScale*getSceneScale());
   giftGroup.rotation.y=Math.sin(t*.5)*.08;
   giftGlow.intensity=THREE.MathUtils.lerp(giftGlow.intensity,giftOpen?4.2:0.9,.06);
   smallGift.rotation.y=-.22+Math.sin(t)*.035;
   smallGift2.rotation.y=.18+Math.sin(t*1.2)*.03;
+  const smallGiftScale=getSceneScale();
+  smallGift.scale.setScalar(smallGiftScale);
+  smallGift2.scale.setScalar(smallGiftScale);
 
   // 礼物碎片
   if(now<fragUntil){
@@ -1936,6 +1963,8 @@ animate();
 
 addEventListener('resize',()=>{
   camera.aspect=innerWidth/innerHeight;
+  camera.fov=getCameraFov(camera.aspect);
+  camera.position.z=getCameraZ(camera.aspect);
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth,innerHeight);
   treeUniforms.uHalfHeight.value=innerHeight*0.5;
