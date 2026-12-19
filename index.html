@@ -1009,7 +1009,9 @@ function updateHeartFit(){
   const aspect = innerWidth / Math.max(innerHeight,1);
   const fitW = aspect / 0.50;                 // 窄屏按可视宽度兜底收一点
   const fitH = Math.min(1, innerHeight/850);  // 矮屏按可视高度兜底收一点
-  heartFit = Math.min(1, Math.max(0.72, Math.min(fitW, fitH)));
+  let fit = Math.min(1, Math.max(0.72, Math.min(fitW, fitH)));
+  if(aspect < 0.75) fit *= 0.93;              // 手机竖屏爱心再收一点点
+  heartFit = fit;
 }
 updateHeartFit();
 addEventListener('resize', updateHeartFit);
@@ -1664,7 +1666,9 @@ async function startCamera(){
     video.srcObject=stream; await video.play(); document.getElementById('camwrap').style.display='block';
     const vision=await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
     handLandmarker=await HandLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:'GPU'},runningMode:'VIDEO',numHands:2});
-    handActive=true; status.textContent='手势识别已开启'; status.classList.add('live'); btn.textContent='手势控制已开启'; showToast('Show me your hand');
+    handActive=true; status.textContent='手势识别已开启'; status.classList.add('live'); btn.textContent='手势控制已开启';
+    document.getElementById('hint').style.display='none';   // 手势开启后隐藏左侧操作提示，不挡视野
+    showToast('Show me your hand');
   }catch(e){console.error(e);status.textContent='摄像头启动失败';btn.textContent='重新开启手势控制';btn.disabled=false;alert('无法启动摄像头。请使用本地服务器方式打开，并允许浏览器访问摄像头。');}
 }
 
