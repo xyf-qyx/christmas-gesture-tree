@@ -235,22 +235,22 @@ scene.fog = new THREE.FogExp2(0x030713, 0.035);
 const fogTarget = new THREE.Color(0x030713);
 const bgTarget = new THREE.Color(0x030713);
 
-// 根据宽高比动态选择视场角与相机距离：手机竖屏拉远、加大 fov，避免树 / 爱心 / 礼物出画
+// 根据宽高比动态选择视场角与相机距离：竖屏略微拉远、加大 fov，既填满屏幕又不出画
 function getCameraFov(aspect){
-  if(aspect < 0.75) return 58;   // 手机竖屏
-  if(aspect < 1.10) return 48;   // 窄屏 / 平板
+  if(aspect < 0.75) return 47;   // 手机竖屏
+  if(aspect < 1.10) return 44;   // 窄屏 / 平板
   return 42;                     // 桌面横屏（保持原视觉）
 }
 function getCameraZ(aspect){
-  if(aspect < 0.75) return 16.4;
-  if(aspect < 1.10) return 15.0;
+  if(aspect < 0.75) return 13.2;
+  if(aspect < 1.10) return 13.5;
   return 13.8;
 }
-// 移动端全局安全缩放：竖屏把整体场景再收一档，防止边缘被裁
+// 移动端全局安全缩放：竖屏仅轻微收一档，尽量把场景撑满屏幕
 function getSceneScale(){
   const aspect = innerWidth / Math.max(innerHeight,1);
-  if(aspect < 0.75) return 0.84;
-  if(aspect < 1.10) return 0.92;
+  if(aspect < 0.75) return 0.96;
+  if(aspect < 1.10) return 0.98;
   return 1;
 }
 const initAspect = innerWidth / innerHeight;
@@ -1003,13 +1003,13 @@ function buildHeartTargetsForRotation(ry){
 buildHeartTargetsForRotation(0);
 
 let heartMix = 0, heartTarget = 0, heartMixStart = 0, heartUntil = 0, heartTinted = false;
-// 窄屏（手机竖屏）按视口比例收一点，避免爱心出画：宽、高两个方向同时约束
+// 窄屏（手机竖屏）轻微收一点兜底，尽量保持爱心原本的大小：宽、高两个方向同时约束
 let heartFit = 1;
 function updateHeartFit(){
   const aspect = innerWidth / Math.max(innerHeight,1);
-  const fitW = aspect / 0.95;                 // 窄屏按可视宽度收
-  const fitH = Math.min(1, innerHeight/1000); // 矮屏按可视高度收
-  heartFit = Math.min(1, Math.max(0.55, Math.min(fitW, fitH)));
+  const fitW = aspect / 0.50;                 // 窄屏按可视宽度兜底收一点
+  const fitH = Math.min(1, innerHeight/850);  // 矮屏按可视高度兜底收一点
+  heartFit = Math.min(1, Math.max(0.72, Math.min(fitW, fitH)));
 }
 updateHeartFit();
 addEventListener('resize', updateHeartFit);
