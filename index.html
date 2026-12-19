@@ -655,9 +655,10 @@ const hazeTex=(function(){
   g.fillStyle=gr; g.fillRect(0,0,256,256);
   const t=new THREE.CanvasTexture(cv); t.colorSpace=THREE.SRGBColorSpace; return t;
 })();
-const haze=new THREE.Sprite(new THREE.SpriteMaterial({map:hazeTex, color:0xffca8a, transparent:true, opacity:.17, blending:THREE.AdditiveBlending, depthWrite:false}));
-haze.position.set(0,-3.45,-3.8);
+const haze=new THREE.Sprite(new THREE.SpriteMaterial({map:hazeTex, color:0xffca8a, transparent:true, opacity:.14, blending:THREE.AdditiveBlending, depthWrite:false, depthTest:true}));
+haze.position.set(0,-3.45,-4.2);
 haze.scale.set(20,4.2,1);
+haze.renderOrder=-10;   // 光雾压到最底层，画在礼物盒之后
 scene.add(haze);
 
 // 树脚的一圈极淡落地光：只负责把礼物堆「压」在地面上
@@ -672,12 +673,13 @@ const footTex=(function(){
   const t=new THREE.CanvasTexture(cv); t.colorSpace=THREE.SRGBColorSpace; return t;
 })();
 const footGlow=new THREE.Mesh(
-  new THREE.PlaneGeometry(7.6,2.5),
-  new THREE.MeshBasicMaterial({map:footTex,color:0xffcf98,transparent:true,opacity:.13,
-    blending:THREE.AdditiveBlending,depthWrite:false})
+  new THREE.PlaneGeometry(7.6,1.8),
+  new THREE.MeshBasicMaterial({map:footTex,color:0xffcf98,transparent:true,opacity:.11,
+    blending:THREE.AdditiveBlending,depthWrite:false,depthTest:true})
 );
 footGlow.rotation.x=-Math.PI/2;
-footGlow.position.set(0,-3.80,-0.55);
+footGlow.position.set(0,-3.80,-1.25);
+footGlow.renderOrder=-10;  // 落地光退到礼物堆后排，不叠加到盒子正面
 scene.add(footGlow);
 
 const parcelGroup = new THREE.Group(); scene.add(parcelGroup);
@@ -786,6 +788,8 @@ const parcelPlan = [
   {x: 1.30,z:-2.58,w:.34,h:.38,color:0xfbf6e8,ribbon:0xe4c377,rot:.14},
 ];
 parcelPlan.forEach(makeParcel);
+// 礼物盒整体提升渲染层级，确保压在地面光雾 / 树粒子之上
+[parcelGroup, giftGroup, smallGift, smallGift2].forEach(g=>{ if(g) g.traverse(o=>{ o.renderOrder=2; }); });
 
 // 礼物堆底部的暖色地灯：把这一片从纯黑里托起来，盒子不再像浮空
 const groundTex=(function(){
@@ -889,7 +893,7 @@ function burstGiftFragments(){
 
 // ---------------------------------------------------------------- 张开手掌 → 粒子炸开 → 聚成爱心
 // 这一版不再有「比耶 ✌️」与「双手比心 🫶」：唯一的高级手势是张开手掌。
-const HEART_CENTER = new THREE.Vector3(0, 0.42, 3.72);
+const HEART_CENTER = new THREE.Vector3(0, 0.26, 3.72);
 const HEART_HALF_W = 2.46;
 const HEART_HALF_H = 2.16;
 
@@ -988,17 +992,16 @@ const heartTargetsCur = new Float32Array(heartTargets);
 const heartCenterCur = HEART_CENTER.clone();
 function buildHeartTargetsForRotation(ry){
   const c=Math.cos(-ry), s2=Math.sin(-ry);
+  const cx=HEART_CENTER.x, cy=HEART_CENTER.y, cz=HEART_CENTER.z;
   for(let i=0;i<count;i++){
-    const k=i*3, x=heartTargets[k], z=heartTargets[k+2];
-    heartTargetsCur[k]   = x*c + z*s2;
-    heartTargetsCur[k+1] = heartTargets[k+1];
-    heartTargetsCur[k+2] = -x*s2 + z*c;
+    const k=i*3;
+    // 先减去爱心中心得到局部偏移，旋转朝向之后再加回世界中心，保证中心 x 恒为 0、屏幕正中
+    const lx=heartTargets[k]-cx, ly=heartTargets[k+1]-cy, lz=heartTargets[k+2]-cz;
+    heartTargetsCur[k]   = lx*c + lz*s2;
+    heartTargetsCur[k+1] = cy + ly;
+    heartTargetsCur[k+2] = -lx*s2 + lz*c;
   }
-  heartCenterCur.set(
-    HEART_CENTER.x*c + HEART_CENTER.z*s2,
-    HEART_CENTER.y,
-    -HEART_CENTER.x*s2 + HEART_CENTER.z*c
-  );
+  heartCenterCur.set(0, cy, cz);
 }
 buildHeartTargetsForRotation(0);
 
@@ -1010,7 +1013,7 @@ function updateHeartFit(){
   const fitW = aspect / 0.50;                 // 窄屏按可视宽度兜底收一点
   const fitH = Math.min(1, innerHeight/850);  // 矮屏按可视高度兜底收一点
   let fit = Math.min(1, Math.max(0.72, Math.min(fitW, fitH)));
-  if(aspect < 0.75) fit *= 0.93;              // 手机竖屏爱心再收一点点
+  if(aspect < 0.75) fit *= 0.88;              // 手机竖屏爱心再收一点点
   heartFit = fit;
 }
 updateHeartFit();
